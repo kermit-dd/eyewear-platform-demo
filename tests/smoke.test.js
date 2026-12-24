@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { renderApp } from '../src/app.js';
 import { frames } from '../src/data/seed.js';
 import { renderCalibratedTryOnPage } from '../src/features/tryon/calibratedTryOn.js';
@@ -19,26 +19,37 @@ test('exposes the merchant theme token in the app shell', () => {
 
 test('renders the reference-card calibration entry points', () => {
   const markup = renderCalibratedTryOnPage({ frame: frames[0], frames });
-  assert.match(markup, /输入 PD/);
-  assert.match(markup, /标准参考卡片/);
+  assert.match(markup, /填写瞳距/);
+  assert.match(markup, /用标准卡片/);
   assert.match(markup, /85\.6/);
 });
 
-test('renders the editorial technology home hierarchy', () => {
-  const markup = renderHomePage({ tenant: { name: '丹阳眼镜样板店', subtitle: '源头镜框精选 · 先试戴，再决定' }, frames });
-  assert.match(markup, /先量尺寸，/);
-  assert.match(markup, /再试戴。/);
-  assert.match(markup, /home-metric-grid/);
+test('puts a frame and the try-on action first on the home page', () => {
+  const markup = renderHomePage({ frames });
+  assert.match(markup, /先量尺寸，再试戴。/);
+  assert.ok(markup.indexOf('home-hero__visual') < markup.indexOf('frame-grid'));
+  assert.match(markup, /开始试戴/);
 });
 
-test('renders live try-on instrumentation labels', () => {
+test('keeps decorative instrumentation out of the try-on stage', () => {
   const markup = renderTryOnPage({ frame: frames[0], frames });
-  assert.match(markup, /LIVE/);
-  assert.match(markup, /frame-measurement/);
+  assert.match(markup, /data-tryon-status/);
+  assert.doesNotMatch(markup, /LIVE|crosshair|FACE TRACKING/);
 });
 
-test('cache-busts the refreshed visual assets', () => {
-  const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(index, /styles\.css\?v=visual-refresh/);
-  assert.match(index, /app\.js\?v=visual-refresh/);
+test('uses one cache version for the page and every module import', () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const version = read('index.html').match(/app\.js\?v=([\w-]+)/)[1];
+  for (const [, found] of read('index.html').matchAll(/\?v=([\w-]+)/g)) assert.equal(found, version);
+  const modules = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((file) => file.endsWith('.js'));
+  for (const file of modules) {
+    for (const [, path] of read(`src/${file}`).matchAll(/from '(\.[^']+)'/g)) assert.ok(path.endsWith(`.js?v=${version}`), `${file}: ${path}`);
+  }
+});
+
+test('serves the try-on engine from the project instead of a foreign CDN', () => {
+  for (const file of ['tryon.js', 'calibratedTryOn.js']) {
+    const source = readFileSync(new URL(`../src/features/tryon/${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /https?:\/\//);
+  }
 });

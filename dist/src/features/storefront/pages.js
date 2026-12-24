@@ -5,99 +5,104 @@ function formatPrice(price) {
 function renderFrameCard(frame) {
   return `
     <article class="frame-card" data-frame-id="${frame.skuId}">
-      <button class="frame-card__visual" type="button" data-action="open-detail" data-sku-id="${frame.skuId}">
-        <span class="frame-card__index">${frame.skuId.replace(/[^0-9]/g, '').padStart(2, '0')} / ${frame.style}</span>
-        <img src="${frame.imageUrl}" alt="${frame.name}" loading="lazy" />
-        <span class="frame-card__width">${frame.frameWidth} mm</span>
+      <button class="frame-card__link" type="button" data-action="open-detail" data-sku-id="${frame.skuId}">
+        <span class="frame-plate"><img src="${frame.imageUrl}" alt="" loading="lazy" /></span>
+        <span class="frame-card__name">${frame.name}</span>
+        <span class="frame-card__meta">总宽 ${frame.frameWidth} mm</span>
+        <span class="frame-card__price">${formatPrice(frame.price)}</span>
       </button>
-      <div class="frame-card__body">
-        <div class="frame-card__topline"><span>${frame.style}</span><strong>${formatPrice(frame.price)}</strong></div>
-        <h3>${frame.name}</h3>
-        <p>${frame.fitTags.join(' · ')} · ${frame.lensWidth}-${frame.bridgeWidth}-${frame.templeLength}</p>
-      </div>
     </article>
   `;
 }
 
-export function renderHomePage({ tenant, frames }) {
+export function renderHomePage({ frames }) {
+  const hero = frames.find((frame) => frame.style === '方框') ?? frames[0];
   return `
     <section class="page-section home-page">
-      <div class="home-intro">
-        <div class="home-intro__topline"><p class="eyebrow">${tenant.subtitle}</p><span class="signal-label"><i></i> FIT LAB / 01</span></div>
-        <div class="home-intro__grid">
-          <div>
-            <h1><span>先量尺寸，</span><em>再试戴。</em></h1>
-            <p>把镜框总宽、脸型和上脸效果放在同一个决策里，找到真正适合你的那一副。</p>
-          </div>
-          <div class="home-calibration-card"><span class="home-calibration-card__grid"></span><span class="eyebrow">${tenant.name}</span><strong>138—145<small>mm</small></strong><span>样板店精选适配区间</span></div>
+      <div class="home-hero">
+        <h1>先量尺寸，再试戴。</h1>
+        <p class="home-hero__copy"><span>看清每一副的真实尺寸，</span><span>再看它戴在你脸上的样子。</span></p>
+        <button class="frame-plate home-hero__visual" type="button" data-action="open-detail" data-sku-id="${hero.skuId}" aria-label="查看${hero.name}"><img src="${hero.imageUrl}" alt="" /></button>
+        <div class="home-hero__actions">
+          <button class="primary-button" type="button" data-action="open-tryon" data-sku-id="${hero.skuId}">开始试戴</button>
+          <button class="text-button" type="button" data-action="open-calibrated" data-sku-id="${hero.skuId}">按我的尺寸试戴</button>
         </div>
-        <div class="home-actions">
-          <button class="primary-button" type="button" data-action="open-list">开始挑选</button>
-          <button class="text-button" type="button" data-action="open-tryon">直接试戴</button>
-          <button class="text-button" type="button" data-action="open-calibrated">按尺寸试戴</button>
-        </div>
-        <div class="home-metric-grid"><div><strong>10</strong><span>演示镜框</span></div><div><strong>4</strong><span>真实材质</span></div><div><strong>2</strong><span>试戴模式</span></div></div>
       </div>
-      <div class="section-heading"><div><span class="eyebrow">01 / 精选镜框</span><h2>从尺寸开始挑</h2></div><button class="text-button" type="button" data-action="open-list">查看全部 <span aria-hidden="true">↗</span></button></div>
-      <div class="frame-grid">${frames.slice(0, 4).map(renderFrameCard).join('')}</div>
+      <div class="section-heading"><h2>精选镜框</h2><button class="text-button" type="button" data-action="open-list">查看全部</button></div>
+      <div class="frame-grid">${frames.filter((frame) => frame !== hero).slice(0, 4).map(renderFrameCard).join('')}</div>
     </section>
   `;
 }
 
-export function renderFrameListPage({ frames }) {
-  const styles = ['全部', ...new Set(frames.map((frame) => frame.style))];
+export function renderFrameListPage({ frames, styles = [...new Set(frames.map((frame) => frame.style))], activeStyle = '全部' }) {
   return `
     <section class="page-section">
-      <div class="section-heading"><div><span class="eyebrow">02 / 挑选镜框</span><h1>先按尺寸和风格筛一轮</h1></div><button class="text-button" type="button" data-action="open-compare">横向对比 <span aria-hidden="true">↗</span></button></div>
-      <div class="filter-row">${styles.map((style, index) => `<button class="filter-chip ${index === 0 ? 'is-active' : ''}" type="button" data-action="filter-style" data-style="${style}">${style}</button>`).join('')}</div>
-      <div class="frame-grid">${frames.length ? frames.map(renderFrameCard).join('') : '<p class="empty-state">没有找到符合条件的镜框。</p>'}</div>
+      <h1>挑镜框</h1>
+      <div class="filter-row" role="group" aria-label="按风格筛选">${['全部', ...styles].map((style) => `<button class="filter-chip ${style === activeStyle ? 'is-active' : ''}" type="button" aria-pressed="${style === activeStyle}" data-action="filter-style" data-style="${style}">${style}</button>`).join('')}</div>
+      <div class="frame-grid">${frames.length ? frames.map(renderFrameCard).join('') : '<p class="empty-state">没有符合条件的镜框，换个风格看看。</p>'}</div>
     </section>
   `;
 }
 
-export function renderFrameDetailPage({ frame, fit }) {
+function renderFitRow(frame, fit, faceWidthMm) {
+  if (!fit) {
+    return `<div class="fit-callout"><div><strong>合不合适，量一下就知道</strong><span>用瞳距或一张标准卡片估算脸宽</span></div><button class="text-button" type="button" data-action="open-calibrated" data-sku-id="${frame.skuId}">去测量</button></div>`;
+  }
+  const basis = Number.isFinite(faceWidthMm) ? `按刚才测得的脸宽 ${faceWidthMm.toFixed(0)} mm 估算` : '尺寸建议';
+  return `<div class="fit-callout"><div><strong>${fit.label}</strong><span>${basis}</span></div></div>`;
+}
+
+export function renderFrameDetailPage({ frame, fit, faceWidthMm, inCompare = false }) {
+  const rows = [
+    ['镜框总宽', frame.frameWidth],
+    ['镜片宽', frame.lensWidth],
+    ['镜片高', frame.lensHeight],
+    ['鼻梁宽', frame.bridgeWidth],
+    ['镜腿长', frame.templeLength],
+  ];
   return `
     <section class="page-section detail-page">
-      <button class="text-button back-button" type="button" data-action="back-list">← 返回镜框列表</button>
+      <button class="text-button back-button" type="button" data-action="back-list">‹ 全部镜框</button>
       <div class="detail-layout">
-        <div class="detail-visual"><img src="${frame.imageUrl}" alt="${frame.name}" /></div>
+        <div class="frame-plate detail-visual"><img src="${frame.imageUrl}" alt="${frame.name}" /></div>
         <div class="detail-copy">
-          <p class="eyebrow">${frame.style} · ${frame.fitTags.join(' · ')}</p>
           <h1>${frame.name}</h1>
-          <p class="detail-price">¥${frame.price}</p>
-          <div class="fit-callout"><span>尺寸建议</span><strong>${fit?.label ?? '先打开试戴判断'}</strong></div>
-          <div class="measurement-grid">
-            <div><span>镜片宽</span><strong>${frame.lensWidth} mm</strong></div>
-            <div><span>鼻梁宽</span><strong>${frame.bridgeWidth} mm</strong></div>
-            <div><span>镜片高</span><strong>${frame.lensHeight} mm</strong></div>
-            <div><span>镜腿长</span><strong>${frame.templeLength} mm</strong></div>
-            <div><span>镜框总宽</span><strong>${frame.frameWidth} mm</strong></div>
-          </div>
-          <div class="detail-actions">
-            <button class="primary-button" type="button" data-action="open-tryon" data-sku-id="${frame.skuId}">开始试戴</button>
-            <button class="secondary-button" type="button" data-action="add-compare" data-sku-id="${frame.skuId}">加入对比</button>
-            <button class="text-button" type="button" data-action="open-lead" data-sku-id="${frame.skuId}">咨询这副</button>
-          </div>
+          <p class="detail-meta">${frame.style} · ${frame.fitTags.join(' · ')}</p>
+          <p class="detail-price">${formatPrice(frame.price)}</p>
+          ${renderFitRow(frame, fit, faceWidthMm)}
+          <h2>尺寸</h2>
+          <dl class="spec-list">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value} mm</dd></div>`).join('')}</dl>
+          <button class="text-button detail-consult" type="button" data-action="open-lead" data-sku-id="${frame.skuId}">咨询这副镜框</button>
         </div>
       </div>
+      <div class="action-bar"><div class="action-bar__inner">
+        <button class="secondary-button" type="button" data-action="add-compare" data-sku-id="${frame.skuId}" ${inCompare ? 'disabled' : ''}>${inCompare ? '已加入对比' : '加入对比'}</button>
+        <button class="primary-button" type="button" data-action="open-tryon" data-sku-id="${frame.skuId}">开始试戴</button>
+      </div></div>
     </section>
   `;
 }
 
-export function renderComparePage({ frames }) {
+export function renderComparePage({ frames, isSample = false }) {
+  const visible = frames.slice(0, 3);
+  const rows = [
+    ['价格', (frame) => formatPrice(frame.price)],
+    ['风格', (frame) => frame.style],
+    ['镜框总宽', (frame) => `${frame.frameWidth} mm`],
+    ['鼻梁宽', (frame) => `${frame.bridgeWidth} mm`],
+    ['镜腿长', (frame) => `${frame.templeLength} mm`],
+  ];
   return `
     <section class="page-section compare-page">
-      <button class="text-button back-button" type="button" data-action="back-list">← 返回镜框列表</button>
-      <div class="section-heading"><div><span class="eyebrow">横向比较</span><h1>把尺寸放在一起看</h1></div></div>
-      <div class="compare-grid">${frames.slice(0, 3).map((frame) => `
+      <button class="text-button back-button" type="button" data-action="back-list">‹ 全部镜框</button>
+      <h1>对比</h1>
+      <p class="page-lead">${isSample ? '你还没有选镜框，先看这几副。在镜框详情里可以加入对比。' : '最多三副，再加会替换最早的一副。'}</p>
+      <div class="compare-grid" style="--compare-count:${Math.max(visible.length, 2)}">${visible.map((frame) => `
         <article class="compare-card" data-compare-frame="${frame.skuId}">
-          <img src="${frame.imageUrl}" alt="${frame.name}" />
-          <h3>${frame.name}</h3>
-          <p>${frame.style} · ¥${frame.price}</p>
-          <dl><div><dt>镜框总宽</dt><dd>${frame.frameWidth} mm</dd></div><div><dt>鼻梁宽</dt><dd>${frame.bridgeWidth} mm</dd></div><div><dt>镜腿长</dt><dd>${frame.templeLength} mm</dd></div></dl>
-          <button class="secondary-button" type="button" data-action="open-detail" data-sku-id="${frame.skuId}">查看详情</button>
+          <button class="compare-card__link" type="button" data-action="open-detail" data-sku-id="${frame.skuId}"><span class="frame-plate"><img src="${frame.imageUrl}" alt="" /></span><span class="compare-card__name">${frame.name}</span></button>
+          <dl>${rows.map(([label, read]) => `<div><dt>${label}</dt><dd>${read(frame)}</dd></div>`).join('')}</dl>
         </article>
-      `).join('')}</div>
+      `).join('')}${visible.length === 1 ? '<button class="compare-add" type="button" data-action="open-list">再选一副</button>' : ''}</div>
     </section>
   `;
 }

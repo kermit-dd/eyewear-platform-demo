@@ -44,7 +44,7 @@ GitHub Pages Demo：
 https://kermit-dd.github.io/eyewear-platform-demo/
 ```
 
-当前页面的视觉语言是深墨蓝、雾蓝、暖白和铜色。首页强调“先量尺寸，再试戴”，试戴页使用深色观测台显示 LIVE、FACE TRACKING、镜框总宽和校准状态。
+当前页面采用 Apple 风格的浅灰底、白色内容面和蓝色操作按钮，跟随系统浅色 / 深色，规则见 `docs/superpowers/specs/2026-12-24-apple-visual-design.md`。改动 JS 或 CSS 后，要把 `index.html` 和 `src/` 里所有 `?v=` 换成同一个新版本号。
 
 GitHub 仓库：<https://github.com/kermit-dd/eyewear-platform-demo>
 
@@ -67,7 +67,7 @@ GitHub 仓库：<https://github.com/kermit-dd/eyewear-platform-demo>
 
 ## AR 试戴说明
 
-`src/features/tryon/tryon.js` 在浏览器内动态加载 MediaPipe Face Landmarker。摄像头拒绝、浏览器不支持或模型加载失败时，页面会显示状态提示，仍保留镜框选择和大小校准区域。按尺寸试戴支持两种校准方式。输入 PD 时直接使用瞳距换算，标准参考卡片模式需要把实体卡片放在脸旁，并拖动参考框与卡片宽度重合。参考卡片和人脸都只在本机处理，不上传照片。结果用于相对推荐和试戴预览。
+`src/features/tryon/tryon.js` 在浏览器内动态加载 MediaPipe Face Landmarker，组件和模型放在 `assets/vendor/mediapipe/`，不依赖国外站点。摄像头拒绝、浏览器不支持或模型加载失败时，页面会显示状态提示，仍保留镜框选择和大小校准区域。按尺寸试戴支持两种校准方式。输入 PD 时直接使用瞳距换算，标准参考卡片模式需要把实体卡片放在脸旁，并拖动参考框与卡片宽度重合。参考卡片和人脸都只在本机处理，不上传照片。结果用于相对推荐和试戴预览。
 
 镜框素材默认使用 `assets/frames/` 下的透明 PNG，当前 Demo 已包含香槟金、玳瑁、晶透和酒红猫眼四种真实材质样式。渲染会按素材原始宽高比显示，避免镜框变形。后续可以替换为商户实拍商品图或 GLB，并在商品的 `tryOnAsset` 中设置比例和偏移校准。
 

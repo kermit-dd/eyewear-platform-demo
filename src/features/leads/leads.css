@@ -1,26 +1,33 @@
-.lead-page { padding-bottom: 28px; }
-.lead-frame-summary { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 12px; padding: 14px 16px; border-left: 3px solid var(--mist); color: var(--ink); background: rgba(155, 191, 196, .18); }
-.lead-frame-summary span { color: var(--copper); font-size: 12px; }
-.lead-card { margin: 12px 0; padding: 18px; border: 1px solid var(--line); background: var(--surface); }
-.upload-card { display: grid; gap: 8px; cursor: pointer; }
-.upload-card input[type="file"] { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
-.upload-card__title { font-size: 20px; font-weight: 700; }
-.upload-card__copy { color: var(--muted); line-height: 1.6; }
-.upload-card__file { color: var(--copper); font-size: 13px; }
+.lead-page { padding-bottom: 40px; }
+.lead-form { display: grid; gap: 14px; margin-top: 16px; }
+.lead-frame-summary, .lead-card { padding: 16px; border-radius: var(--radius-s); background: var(--surface); }
+.lead-frame-summary { display: flex; justify-content: space-between; gap: 16px; }
+.lead-frame-summary span, .upload-card__copy, .manual-card__heading span { color: var(--muted); }
+.upload-card { position: relative; display: grid; gap: 2px; cursor: pointer; }
+.upload-card input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.upload-card:focus-within { outline: 3px solid var(--accent); outline-offset: 8px; border-radius: 4px; }
+.upload-card__title, .manual-card__heading strong { font-size: 17px; font-weight: 600; }
+.upload-card__copy, .manual-card__heading span { font-size: 14px; }
+.upload-card__file { margin-top: 8px; color: var(--accent); overflow-wrap: anywhere; }
 .manual-card__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.manual-card__heading strong, .manual-card__heading span { display: block; }
-.manual-card__heading span { margin-top: 8px; color: var(--muted); line-height: 1.6; }
-.switch-field { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); white-space: nowrap; }
-.switch-field input { accent-color: var(--copper); }
-.prescription-grid { display: grid; gap: 18px; margin-top: 18px; }
-.prescription-eye { display: grid; gap: 10px; }
-.prescription-eye__title { padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 18px; }
-.lead-form label:not(.upload-card):not(.switch-field) { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }
-.lead-form input:not([type="file"]), .lead-form textarea { width: 100%; border: 1px solid var(--line); border-radius: 2px; padding: 11px 12px; color: var(--ink); background: var(--paper); font: inherit; }
-.lead-form input:disabled { color: #98a4a8; background: var(--surface-soft); }
-.contact-card { display: grid; gap: 15px; }
-.form-status { min-height: 24px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
-.form-status[data-tone="success"] { color: #3e7c58; }
-.form-status[data-tone="error"] { color: #a24f3f; }
-.lead-submit { width: 100%; margin-top: 4px; }
+.manual-card__heading strong, .manual-card__heading > div > span { display: block; }
+.manual-card__heading .switch-field { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 44px; margin-top: -8px; cursor: pointer; }
+.manual-card__heading .switch-field span { color: var(--text); font-size: 15px; }
+.switch-field input { position: relative; width: 51px; height: 31px; margin: 0; border-radius: 16px; background: var(--fill); -webkit-appearance: none; appearance: none; transition: background-color .2s; }
+.switch-field input::after { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 6px rgb(0 0 0 / 22%); content: ''; transition: transform .2s; }
+.switch-field input:checked { background: var(--success); }
+.switch-field input:checked::after { transform: translateX(20px); }
+.prescription-grid { display: grid; gap: 22px; margin-top: 14px; }
+.prescription-eye__title { padding-bottom: 6px; font-weight: 600; }
+.prescription-eye label { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); }
+.prescription-eye input { flex: 1; min-width: 0; min-height: 44px; border: 0; border-radius: 0; background: none; text-align: right; }
+.prescription-eye input:disabled { opacity: .45; }
+.contact-card { display: grid; gap: 14px; }
+.contact-card label { display: grid; gap: 6px; font-size: 15px; }
+.contact-card input, .contact-card textarea { width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); font-size: 16px; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
+.form-status { color: var(--muted); font-size: 15px; }
+.form-status:empty { display: none; }
+.form-status[data-tone="success"] { color: var(--success); }
+.form-status[data-tone="error"] { color: var(--danger); }
 @media (min-width: 640px) { .prescription-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

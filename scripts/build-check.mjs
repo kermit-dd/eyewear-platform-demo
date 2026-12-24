@@ -19,6 +19,12 @@ const requiredFiles = [
   'assets/frames/tortoise-square.png',
   'assets/frames/clear-acetate.png',
   'assets/frames/burgundy-cat-eye.png',
+  'assets/vendor/mediapipe/vision_bundle.mjs',
+  'assets/vendor/mediapipe/face_landmarker.task',
+  'assets/vendor/mediapipe/wasm/vision_wasm_internal.js',
+  'assets/vendor/mediapipe/wasm/vision_wasm_internal.wasm',
+  'assets/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js',
+  'assets/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm',
 ];
 
 for (const file of requiredFiles) {

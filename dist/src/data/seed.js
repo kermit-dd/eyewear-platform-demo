@@ -1,4 +1,4 @@
-import { tenant } from '../config/tenant.js';
+import { tenant } from '../config/tenant.js?v=apple-1';
 
 const frameAssetUrl = (filename) => new URL(`../../assets/frames/${filename}`, import.meta.url).href;
 

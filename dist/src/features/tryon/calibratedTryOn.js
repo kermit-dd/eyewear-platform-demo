@@ -1,53 +1,59 @@
-import { deriveFaceAnchor, getFrameTransform } from './tryonMath.js';
-import { drawFrame, loadFaceLandmarker } from './tryon.js';
+import { deriveFaceAnchor, getFrameTransform } from './tryonMath.js?v=apple-1';
+import { drawFrame, loadFaceLandmarker, revealActiveChip } from './tryon.js?v=apple-1';
 import {
   estimateFaceMetrics,
   estimateMillimetersPerPixel,
+  guideWidthInVideoPx,
+  isPlausibleFaceWidth,
+  pupilDistance,
   rankFramesByFit,
   sanitizePd,
-} from './calibrationMath.js';
+} from './calibrationMath.js?v=apple-1';
 
 const DEFAULT_CARD_WIDTH_MM = 85.6;
 const DEFAULT_CARD_RATIO = 34;
 
-function renderFrameChip(frame, fitLabel = '等待测量') {
-  return `<button class="tryon-chip" type="button" data-calibrated-sku="${frame.skuId}"><img src="${frame.imageUrl}" alt="${frame.name}" /><span>${frame.name}</span><small data-fit-label>${fitLabel}</small></button>`;
+function renderFrameChip(frame, fitLabel = '') {
+  return `<button class="tryon-chip" type="button" data-calibrated-sku="${frame.skuId}"><span class="frame-plate"><img src="${frame.imageUrl}" alt="" /></span><span>${frame.name}</span><small data-fit-label>${fitLabel}</small></button>`;
 }
+
+function renderSummary(faceWidth, pupil, shape) {
+  return `<div><dt>脸宽</dt><dd>${faceWidth}</dd></div><div><dt>瞳距</dt><dd>${pupil}</dd></div><div><dt>脸型</dt><dd>${shape}</dd></div>`;
+}
+
+const EMPTY_SUMMARY = renderSummary('—', '—', '—');
 
 export function renderCalibratedTryOnPage({ frame, frames }) {
   return `
     <section class="page-section tryon-page calibrated-tryon-page">
-      <div class="tryon-header"><button class="text-button" type="button" data-action="back-list">← 返回</button><div class="tryon-header__copy"><span class="eyebrow">03 / 试戴实验室</span><h1>尺寸校准</h1></div><button class="text-button" type="button" data-action="open-tryon" data-sku-id="${frame.skuId}">直接试戴 ↗</button></div>
-      <div class="tryon-stage calibrated-stage">
-        <div class="tryon-stage__hud"><span class="live-badge"><i></i> LIVE</span><span>CALIBRATION / ON</span></div>
-        <div class="tryon-stage__crosshair" aria-hidden="true"></div>
+      <h1>试戴</h1>
+      <div class="segmented" role="group" aria-label="试戴方式"><button type="button" data-action="open-tryon" data-sku-id="${frame.skuId}" aria-pressed="false">直接试戴</button><button type="button" data-action="open-calibrated" data-sku-id="${frame.skuId}" aria-pressed="true">按尺寸试戴</button></div>
+      <div class="tryon-stage">
         <video class="tryon-video" playsinline muted></video>
         <canvas class="tryon-canvas"></canvas>
-        <div class="reference-card-guide" data-reference-guide hidden><span>参考框</span></div>
-        <div class="tryon-status" data-tryon-status>正在准备摄像头…</div>
+        <div class="reference-card-guide" data-reference-guide hidden></div>
+        <div class="tryon-status" role="status" data-tryon-status>正在准备摄像头…</div>
       </div>
-      <div class="calibration-mode-tabs" role="tablist" aria-label="尺寸校准方式">
-        <button class="calibration-mode-tab is-active" type="button" data-calibration-mode="pd">输入 PD</button>
-        <button class="calibration-mode-tab" type="button" data-calibration-mode="card">标准参考卡片</button>
+      <div class="calibration-group">
+        <div class="calibration-mode-tabs" role="group" aria-label="测量方式">
+          <button class="calibration-mode-tab" type="button" data-calibration-mode="pd">填写瞳距</button>
+          <button class="calibration-mode-tab" type="button" data-calibration-mode="card">用标准卡片</button>
+        </div>
+        <div data-calibration-panel="pd">
+          <label class="field-row" for="pd-input"><span>瞳距（PD）</span><input id="pd-input" data-pd-input type="number" min="35" max="90" step="0.5" placeholder="例如 63.5" inputmode="decimal" /><span>mm</span></label>
+          <p class="group-note">在验光单上找 PD。左右眼分开写的，把两个数加起来。</p>
+        </div>
+        <div data-calibration-panel="card" hidden>
+          <label class="field-row" for="card-width-input"><span>卡片宽度</span><input id="card-width-input" data-card-width-input type="number" min="40" max="120" step="0.1" value="${DEFAULT_CARD_WIDTH_MM}" inputmode="decimal" /><span>mm</span></label>
+          <label class="range-field" for="card-ratio-input"><span data-card-ratio-label>参考框宽度 ${DEFAULT_CARD_RATIO}%</span><input id="card-ratio-input" data-card-ratio-input type="range" min="20" max="60" step="0.5" value="${DEFAULT_CARD_RATIO}" /></label>
+          <p class="group-note">把标准尺寸的卡片贴近脸，拖动滑块让虚线框和卡片一样宽。</p>
+        </div>
       </div>
-      <div class="calibration-panel" data-calibration-panel="pd">
-        <label class="field-label" for="pd-input">双眼瞳距 PD（mm）</label>
-        <input class="field-input" id="pd-input" data-pd-input type="number" min="35" max="90" step="0.5" placeholder="例如 63.5" inputmode="decimal" />
-        <p class="calibration-help">可从验光单或配镜记录中查看 PD。只在本机用于换算尺寸。</p>
-      </div>
-      <div class="calibration-panel" data-calibration-panel="card" hidden>
-        <div class="calibration-inline-fields"><label class="field-label" for="card-width-input">卡片宽度（mm）</label><input class="field-input" id="card-width-input" data-card-width-input type="number" min="40" max="120" step="0.1" value="${DEFAULT_CARD_WIDTH_MM}" inputmode="decimal" /></div>
-        <label class="field-label" for="card-ratio-input">拖动滑块，让画面中的参考框与卡片实际宽度重合</label>
-        <input class="calibration-range" id="card-ratio-input" data-card-ratio-input type="range" min="20" max="60" step="0.5" value="${DEFAULT_CARD_RATIO}" />
-        <p class="calibration-help">建议使用常见标准尺寸卡片，默认宽度为 85.6 mm。不会上传卡片或人脸照片。</p>
-        <p class="calibration-range-value" data-card-ratio-label>参考框占画面宽度 ${DEFAULT_CARD_RATIO}%</p>
-      </div>
-      <button class="primary-button calibration-start-button" type="button" data-start-calibration>开始测量</button>
-      <div class="measurement-summary" data-measurement-summary><span>测量结果</span><strong>等待人脸识别</strong></div>
-      <div class="tryon-toolbar"><div class="tryon-current"><span>当前镜框</span><strong data-current-frame>${frame.name}</strong></div><label class="calibration-control">微调大小 <input data-scale type="range" min="0.85" max="1.15" step="0.01" value="1" /></label></div>
-      <div class="frame-measurement"><div><span>校准依据</span><strong>PD / 卡片</strong></div><div><span>当前镜框</span><strong>${frame.frameWidth} mm</strong></div><div><span>处理方式</span><strong>本机完成</strong></div></div>
-      <div class="tryon-picker calibrated-picker">${frames.slice(0, 6).map((item) => renderFrameChip(item, item.skuId === frame.skuId ? '当前镜框' : '等待测量')).join('')}</div>
-      <p class="tryon-note"><span>实验室提示</span> 校准结果用于镜框相对尺寸推荐和试戴预览，最终适配以实体佩戴和验光数据为准。</p>
+      <dl class="measurement-summary" data-measurement-summary>${EMPTY_SUMMARY}</dl>
+      <div class="tryon-current"><strong data-current-frame>${frame.name}</strong><span data-current-width>总宽 ${frame.frameWidth} mm</span></div>
+      <div class="tryon-picker calibrated-picker" role="group" aria-label="选择镜框">${frames.slice(0, 6).map((item) => renderFrameChip(item)).join('')}</div>
+      <label class="range-field"><span>微调大小</span><input data-scale type="range" min="0.85" max="1.15" step="0.01" value="1" /></label>
+      <p class="page-note">测量结果是估算值，最终以到店试戴和验光为准。画面只在你的手机上处理，不会上传。</p>
     </section>
   `;
 }
@@ -56,7 +62,7 @@ function formatMetric(value) {
   return Number.isFinite(value) ? `${value.toFixed(1)} mm` : '—';
 }
 
-export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFrame } = {}) {
+export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFrame, onMeasured } = {}) {
   const video = container.querySelector('.tryon-video');
   const canvas = container.querySelector('.tryon-canvas');
   const status = container.querySelector('[data-tryon-status]');
@@ -68,12 +74,17 @@ export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFra
   const summary = container.querySelector('[data-measurement-summary]');
   const scaleInput = container.querySelector('[data-scale]');
   const currentFrameLabel = container.querySelector('[data-current-frame]');
+  const currentWidthLabel = container.querySelector('[data-current-width]');
+  const stage = container.querySelector('.tryon-stage');
   const picker = container.querySelector('.calibrated-picker');
   const context = canvas.getContext('2d');
   let activeFrame = frame;
   let mode = 'pd';
   let manualScale = 1;
+  let cardAligned = false;
   let stream;
+  let disposed = false;
+  let failed = false;
   let tracker;
   let animationId;
   let imageCache = new Map();
@@ -102,10 +113,10 @@ export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFra
     if (nextKey === lastSummaryKey) return;
     lastSummaryKey = nextKey;
     if (!metrics) {
-      summary.innerHTML = '<span>测量结果</span><strong>等待人脸识别</strong>';
+      summary.innerHTML = EMPTY_SUMMARY;
       return;
     }
-    summary.innerHTML = `<span>测量结果</span><strong>眼距 ${formatMetric(metrics.eyeDistanceMm)} · 脸宽 ${formatMetric(metrics.faceWidthMm)} · ${metrics.faceShape}</strong>`;
+    summary.innerHTML = renderSummary(formatMetric(metrics.faceWidthMm), formatMetric(metrics.eyeDistanceMm), metrics.faceShape);
   };
 
   const renderRankedFrames = (metrics) => {
@@ -114,40 +125,39 @@ export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFra
     if (!visible.some(({ frame: item }) => item.skuId === activeFrame.skuId)) {
       visible[visible.length - 1] = ranked.find(({ frame: item }) => item.skuId === activeFrame.skuId) ?? visible[visible.length - 1];
     }
-    picker.innerHTML = visible.map(({ frame: item, fit }) => renderFrameChip(item, fit?.label ?? (item.skuId === activeFrame.skuId ? '当前镜框' : '等待测量'))).join('');
+    picker.innerHTML = visible.map(({ frame: item, fit }) => renderFrameChip(item, fit?.label ?? '')).join('');
     picker.querySelectorAll('[data-calibrated-sku]').forEach((button) => {
       button.classList.toggle('is-active', button.dataset.calibratedSku === activeFrame.skuId);
+      button.setAttribute('aria-pressed', String(button.dataset.calibratedSku === activeFrame.skuId));
     });
   };
 
   const updateModeUi = () => {
     lastRankedFaceWidth = undefined;
     container.querySelectorAll('[data-calibration-mode]').forEach((button) => {
-      button.classList.toggle('is-active', button.dataset.calibrationMode === mode);
+      button.setAttribute('aria-pressed', String(button.dataset.calibrationMode === mode));
     });
     container.querySelectorAll('[data-calibration-panel]').forEach((panel) => {
       panel.hidden = panel.dataset.calibrationPanel !== mode;
     });
     cardGuide.hidden = mode !== 'card';
     setSummary(null);
-    setStatus(mode === 'pd' ? '请输入 PD 后开始测量' : '把参考卡片放在脸旁，调整参考框宽度', 'ready');
+    if (!failed) setStatus(mode === 'pd' ? '在下方填写瞳距' : '把卡片贴近脸，再调整参考框', 'ready');
   };
 
   const getScaleForLandmarks = (landmarks) => {
-    const left = landmarks[33];
-    const right = landmarks[263];
-    if (!left || !right) return null;
-    const leftPx = { x: left.x * canvas.width, y: left.y * canvas.height };
-    const rightPx = { x: right.x * canvas.width, y: right.y * canvas.height };
-    const eyeDistancePx = Math.hypot(rightPx.x - leftPx.x, rightPx.y - leftPx.y);
-    if (!eyeDistancePx) return null;
     if (mode === 'pd') {
-      const pd = sanitizePd(pdInput.value);
-      return pd ? pd / eyeDistancePx : null;
+      const pixels = landmarks.map((point) => ({ x: point.x * canvas.width, y: point.y * canvas.height }));
+      return estimateMillimetersPerPixel(sanitizePd(pdInput.value), pupilDistance(pixels));
     }
-    const cardWidthMm = Number(cardWidthInput.value);
-    const cardWidthPx = canvas.width * (Number(cardRatioInput.value) / 100);
-    return estimateMillimetersPerPixel(cardWidthMm, cardWidthPx);
+    if (!cardAligned) return null;
+    return estimateMillimetersPerPixel(cardWidthInput.value, guideWidthInVideoPx({
+      videoWidth: canvas.width,
+      videoHeight: canvas.height,
+      stageWidth: stage.clientWidth,
+      stageHeight: stage.clientHeight,
+      percent: cardRatioInput.value,
+    }));
   };
 
   const drawCalibratedFrame = (landmarks, millimetersPerPixel) => {
@@ -172,27 +182,38 @@ export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFra
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const landmarks = tracker?.detectForVideo(video, performance.now()).faceLandmarks?.[0];
+    if (!tracker) {
+      animationId = requestAnimationFrame(renderLoop);
+      return;
+    }
+    const landmarks = tracker.detectForVideo(video, performance.now()).faceLandmarks?.[0];
     if (!landmarks) {
-      setStatus('请正对摄像头，保持脸部和参考卡片在画面中', 'waiting');
+      setStatus(mode === 'card' ? '请正对摄像头，让脸和卡片都在画面里' : '请正对摄像头', 'waiting');
       animationId = requestAnimationFrame(renderLoop);
       return;
     }
     const millimetersPerPixel = getScaleForLandmarks(landmarks);
     if (!millimetersPerPixel) {
-      setStatus(mode === 'pd' ? '请输入有效 PD（35–90 mm）' : '请调整参考框与卡片宽度重合', 'error');
+      setStatus(mode === 'pd' ? '在下方填写瞳距（35–90 mm）' : '拖动滑块，让虚线框和卡片一样宽', 'waiting');
       animationId = requestAnimationFrame(renderLoop);
       return;
     }
     const pixelLandmarks = landmarks.map((point) => ({ x: point.x * canvas.width, y: point.y * canvas.height }));
     const metrics = estimateFaceMetrics(pixelLandmarks, millimetersPerPixel);
+    if (!isPlausibleFaceWidth(metrics?.faceWidthMm)) {
+      setSummary(null);
+      setStatus(mode === 'card' ? '还没对齐，请继续调整虚线框' : '测量结果不对，请正对摄像头并检查瞳距', 'waiting');
+      animationId = requestAnimationFrame(renderLoop);
+      return;
+    }
     setSummary(metrics);
-    if (metrics && Math.abs(metrics.faceWidthMm - (lastRankedFaceWidth ?? Infinity)) >= 0.5) {
+    if (Math.abs(metrics.faceWidthMm - (lastRankedFaceWidth ?? Infinity)) >= 0.5) {
       renderRankedFrames(metrics);
       lastRankedFaceWidth = metrics.faceWidthMm;
+      onMeasured?.(metrics.faceWidthMm);
     }
     drawCalibratedFrame(landmarks, millimetersPerPixel);
-    setStatus('已完成尺寸校准，可切换镜框', 'ready');
+    setStatus('已按真实比例显示', 'ready');
     animationId = requestAnimationFrame(renderLoop);
   };
 
@@ -208,26 +229,28 @@ export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFra
     try {
       setStatus('正在请求摄像头权限…');
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      // 用户可能在授权或加载期间离开，必须立刻关掉摄像头。
+      if (disposed) { stream.getTracks().forEach((track) => track.stop()); return; }
       video.srcObject = stream;
       await video.play();
-      setStatus('正在加载人脸模型…');
-      tracker = await loadFaceLandmarker();
-      setStatus('请输入 PD 或选择参考卡片模式', 'ready');
+      if (disposed) return;
       renderLoop();
+      setStatus('正在加载试戴组件，首次需要多等一会儿…');
+      const loaded = await loadFaceLandmarker();
+      if (disposed) { loaded.close?.(); return; }
+      tracker = loaded;
     } catch (error) {
-      setStatus('摄像头或人脸模型不可用，请检查权限后重试', 'error');
-      renderLoop();
+      if (disposed) return;
+      failed = true;
+      setStatus(stream ? '试戴组件没有加载成功，请检查网络，再点一次“试戴”' : '没有打开摄像头。允许使用后，再点一次“试戴”', 'error');
     }
   };
 
   scaleInput.addEventListener('input', () => { manualScale = Number(scaleInput.value) || 1; });
-  pdInput.addEventListener('input', () => { setStatus('输入完成后将自动更新尺寸推荐', 'ready'); });
   cardRatioInput.addEventListener('input', () => {
-    cardRatioLabel.textContent = `参考框占画面宽度 ${Number(cardRatioInput.value).toFixed(1)}%`;
+    cardAligned = true;
+    cardRatioLabel.textContent = `参考框宽度 ${Number(cardRatioInput.value).toFixed(1)}%`;
     cardGuide.style.width = `${Number(cardRatioInput.value)}%`;
-  });
-  container.querySelector('[data-start-calibration]').addEventListener('click', () => {
-    setStatus(mode === 'pd' ? '正在使用 PD 校准…' : '正在使用参考卡片校准…', 'ready');
   });
   container.querySelectorAll('[data-calibration-mode]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -242,13 +265,20 @@ export function mountCalibratedTryOnPage(container, { frame, frames, onSelectFra
     if (!next) return;
     activeFrame = next;
     currentFrameLabel.textContent = next.name;
-    picker.querySelectorAll('[data-calibrated-sku]').forEach((chip) => chip.classList.toggle('is-active', chip === button));
+    currentWidthLabel.textContent = `总宽 ${next.frameWidth} mm`;
+    picker.querySelectorAll('[data-calibrated-sku]').forEach((chip) => {
+      chip.classList.toggle('is-active', chip === button);
+      chip.setAttribute('aria-pressed', String(chip === button));
+    });
     onSelectFrame?.(next.skuId);
   });
+  renderRankedFrames(null);
+  revealActiveChip(picker);
   updateModeUi();
   start();
 
   return () => {
+    disposed = true;
     cancelAnimationFrame(animationId);
     stream?.getTracks().forEach((track) => track.stop());
     tracker?.close?.();

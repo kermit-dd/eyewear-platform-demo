@@ -1,4 +1,4 @@
-import { loadLeadDraft, saveLeadDraft, submitLead } from '../../domain/leads.js';
+import { loadLeadDraft, saveLeadDraft, submitLead } from '../../domain/leads.js?v=apple-1';
 
 function escapeValue(value = '') {
   return String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -8,10 +8,10 @@ function eyeFields(prefix, label, values = {}) {
   return `
     <div class="prescription-eye">
       <div class="prescription-eye__title">${label}</div>
-      <label>球镜（S）<input data-field="${prefix}.sphere" value="${escapeValue(values.sphere)}" placeholder="请选择" /></label>
-      <label>瞳距（PD）<input data-field="${prefix}.pd" value="${escapeValue(values.pd)}" placeholder="请选择" /></label>
-      <label data-astigmatism-field>柱镜（C）<input data-field="${prefix}.cylinder" value="${escapeValue(values.cylinder)}" placeholder="请选择" /></label>
-      <label data-astigmatism-field>轴位（A）<input data-field="${prefix}.axis" value="${escapeValue(values.axis)}" placeholder="请选择" /></label>
+      <label>球镜（S）<input data-field="${prefix}.sphere" value="${escapeValue(values.sphere)}" placeholder="例如 -2.50" /></label>
+      <label>瞳距（PD）<input data-field="${prefix}.pd" value="${escapeValue(values.pd)}" placeholder="例如 31.5" /></label>
+      <label data-astigmatism-field>柱镜（C）<input data-field="${prefix}.cylinder" value="${escapeValue(values.cylinder)}" placeholder="例如 -0.75" /></label>
+      <label data-astigmatism-field>轴位（A）<input data-field="${prefix}.axis" value="${escapeValue(values.axis)}" placeholder="例如 180" /></label>
     </div>
   `;
 }
@@ -19,15 +19,15 @@ function eyeFields(prefix, label, values = {}) {
 export function renderLeadPage({ frame }) {
   return `
     <section class="page-section lead-page">
-      <button class="text-button back-button" type="button" data-action="back-detail">← 返回镜框详情</button>
-      <div class="section-heading"><div><span class="eyebrow">填写信息</span><h1>留下配镜需求</h1></div></div>
+      <button class="text-button back-button" type="button" data-action="back-detail">‹ 镜框详情</button>
+      <h1>咨询配镜</h1>
       <form class="lead-form" data-lead-form>
         <div class="lead-frame-summary"><span>意向镜框</span><strong>${frame.name}</strong></div>
         <div class="lead-card">
-          <label class="upload-card"><input type="file" data-report-file accept="image/*,.pdf" /><span class="upload-card__title">上传验光单，无需手动填</span><span class="upload-card__copy">请提供验光师按流程详细检查，并试戴无问题后的验光单。</span><span class="upload-card__file" data-report-name>点击选择图片或 PDF</span></label>
+          <label class="upload-card"><input type="file" data-report-file accept="image/*,.pdf" /><span class="upload-card__title">上传验光单</span><span class="upload-card__copy">有验光单就不用填下面的度数。</span><span class="upload-card__file" data-report-name>选择图片或 PDF</span></label>
         </div>
         <div class="lead-card">
-          <div class="manual-card__heading"><div><strong>无验光单，手动填写视力信息</strong><span>如已上传验光单，则无需重复填写。仅有散光时，填写柱镜和轴位。</span></div><label class="switch-field"><input type="checkbox" data-astigmatism /><span>散光</span></label></div>
+          <div class="manual-card__heading"><div><strong>手动填写度数</strong><span>有散光时，再填写柱镜和轴位。</span></div><label class="switch-field"><input type="checkbox" data-astigmatism /><span>散光</span></label></div>
           <div class="prescription-grid">${eyeFields('right', '右眼（R）')} ${eyeFields('left', '左眼（L）')}</div>
         </div>
         <div class="lead-card contact-card">
